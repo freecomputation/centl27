@@ -26,3 +26,11 @@ License: LicenseRef-FCF-Branding
 Files: DCO.md
 Copyright: 2004, 2006 The Linux Foundation and its contributors
 License: LicenseRef-DCO-1.1
+
+Files: src-web/engine/mod.rs
+Copyright: 2026 Chase Bryan and contributors
+License: Apache-2.0 AND AGPL-3.0-only
+
+Files: tests/centl27_transactions.rs
+Copyright: 2026 Free Computation Foundation
+License: AGPL-3.0-only

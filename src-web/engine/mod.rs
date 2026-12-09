@@ -1,5 +1,7 @@
 // CENTL Mathematical Engine Module
-// Free Computation Foundation - Apache-2.0
+// Free Computation Foundation - Apache-2.0 (inherited CENTL26 code)
+// CENTL27 modification, 2026-12-09: transactional multi-statement evaluation.
+// Modified work distributed under AGPL-3.0-only; upstream notices retained.
 
 pub mod extensions;
 pub mod functions;
@@ -123,27 +125,28 @@ pub fn evaluate(input: &str, session: &mut Session) -> Result<ExecutionResult, S
         return evaluate_single(&stmts[0], session);
     }
 
-    let initial_history_len = session.history.len();
+    // CENTL27: stage a whole cell so a failing statement cannot publish partial state.
+    let mut staged = session.clone();
+    let initial_history_len = staged.history.len();
     let mut step_outputs: Vec<(String, String)> = Vec::new();
     let mut last_res: Option<ExecutionResult> = None;
     let mut total_micros = 0u128;
 
     for (idx, stmt) in stmts.iter().enumerate() {
-        match evaluate_single(stmt, session) {
+        match evaluate_single(stmt, &mut staged) {
             Ok(res) => {
                 total_micros += res.execution_micros;
                 step_outputs.push((stmt.clone(), res.text.clone()));
                 last_res = Some(res);
             }
             Err(e) => {
-                session.history.truncate(initial_history_len);
                 return Err(format!("Step {} ('{}') failed: {}", idx + 1, stmt, e));
             }
         }
     }
 
     // Rollback individual step history additions so the entire block is saved as one
-    session.history.truncate(initial_history_len);
+    staged.history.truncate(initial_history_len);
 
     let mut block_text = format!("Block Execution ({} steps):\n", stmts.len());
     for (i, (stmt, out)) in step_outputs.iter().enumerate() {
@@ -175,7 +178,7 @@ pub fn evaluate(input: &str, session: &mut Session) -> Result<ExecutionResult, S
         execution_micros: total_micros,
     };
 
-    session.history.push(HistoryEntry {
+    staged.history.push(HistoryEntry {
         command: input.trim().to_string(),
         result: block_text,
         exact_repr: exact_rat.map(|r| format!("{}", r)),
@@ -184,6 +187,7 @@ pub fn evaluate(input: &str, session: &mut Session) -> Result<ExecutionResult, S
         success: true,
     });
 
+    *session = staged;
     Ok(result)
 }
 

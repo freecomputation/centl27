@@ -1,5 +1,6 @@
 // Symbolic Mathematics, Differentiation, Integration, and Equation Solver for CENTL
 // Free Computation Foundation - Apache-2.0
+// CENTL27 modifications: conventional power precedence and checked integer exponents.
 
 use super::rational::BigRational;
 use std::fmt;
@@ -1123,22 +1124,22 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_mul_div(&mut self) -> Result<Expr, String> {
-        let mut left = self.parse_power()?;
+        let mut left = self.parse_unary()?;
         loop {
             self.skip_whitespace();
             match self.peek() {
                 Some('*') => {
                     self.pos += 1;
-                    let right = self.parse_power()?;
+                    let right = self.parse_unary()?;
                     left = Expr::Mul(Box::new(left), Box::new(right));
                 }
                 Some('/') => {
                     self.pos += 1;
-                    let right = self.parse_power()?;
+                    let right = self.parse_unary()?;
                     left = Expr::Div(Box::new(left), Box::new(right));
                 }
                 Some(c) if self.is_implicit_mul_allowed(&left, c) => {
-                    let right = self.parse_power()?;
+                    let right = self.parse_unary()?;
                     left = Expr::Mul(Box::new(left), Box::new(right));
                 }
                 _ => break,
@@ -1155,20 +1156,22 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_power(&mut self) -> Result<Expr, String> {
-        let base = self.parse_unary()?;
+        let base = self.parse_primary()?;
         self.skip_whitespace();
         if self.peek() == Some('^') {
             self.pos += 1;
             let exp_expr = self.parse_unary()?;
-            match exp_expr {
-                Expr::Number(r) if r.is_integer() => {
-                    if let Some(n) = r.numer.to_i64() {
-                        return Ok(Expr::Pow(Box::new(base), n as i32));
-                    }
+            fn integer(e: &Expr) -> Option<i64> {
+                match e {
+                    Expr::Number(r) if r.is_integer() => r.numer.to_i64(),
+                    Expr::Neg(inner) => integer(inner)?.checked_neg(),
+                    Expr::Pow(inner, power) => integer(inner)?.checked_pow(u32::try_from(*power).ok()?),
+                    _ => None,
                 }
-                _ => {}
             }
-            return Err("power exponent must be an integer".to_string());
+            let exponent = integer(&exp_expr).and_then(|n| i32::try_from(n).ok())
+                .ok_or_else(|| "power exponent must be a representable integer".to_string())?;
+            return Ok(Expr::Pow(Box::new(base), exponent));
         }
         Ok(base)
     }
@@ -1183,7 +1186,7 @@ impl<'a> Parser<'a> {
             self.pos += 1;
             self.parse_unary()
         } else {
-            self.parse_primary()
+            self.parse_power()
         }
     }
 

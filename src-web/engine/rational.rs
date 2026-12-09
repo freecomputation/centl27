@@ -1,5 +1,6 @@
 // Exact BigInt and BigRational Engine for CENTL
 // Free Computation Foundation - Apache-2.0
+// CENTL27 modifications: exact integer roots, decimal parsing and checked conversions.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -81,14 +82,10 @@ impl BigInt {
         if trimmed.is_empty() {
             return Ok(Self::zero());
         }
-        let mut result = Self::zero();
-        let ten = Self::from_i64(10);
-        for c in trimmed.chars() {
-            let d = c.to_digit(10).unwrap() as i64;
-            result = &(&result * &ten) + &Self::from_i64(d);
-        }
-        result.sign = sign;
-        Ok(result)
+        let digits = trimmed.as_bytes().rchunks(9).map(|chunk| {
+            chunk.iter().fold(0u32, |n, &d| n * 10 + u32::from(d - b'0'))
+        }).collect();
+        Ok(Self { sign, digits })
     }
 
     pub fn is_zero(&self) -> bool {
@@ -146,25 +143,11 @@ impl BigInt {
         if self.digits.len() > 3 {
             return None;
         }
-        let mut val: u64 = 0;
-        let mut mul: u64 = 1;
-        for &d in &self.digits {
-            val = val.checked_add((d as u64).checked_mul(mul)?)?;
-            mul = mul.checked_mul(BASE)?;
-        }
-        if self.sign {
-            if val <= i64::MAX as u64 {
-                Some(val as i64)
-            } else {
-                None
-            }
-        } else {
-            if val <= (i64::MAX as u64) + 1 {
-                Some(-(val as i64))
-            } else {
-                None
-            }
-        }
+        let magnitude = self.digits.iter().rev().try_fold(0u64, |n, &digit| {
+            n.checked_mul(BASE)?.checked_add(u64::from(digit))
+        })?;
+        let signed = if self.sign { i128::from(magnitude) } else { -i128::from(magnitude) };
+        i64::try_from(signed).ok()
     }
 
     pub fn to_f64(&self) -> f64 {
@@ -230,19 +213,13 @@ impl BigInt {
         if self.is_zero() || self.is_one() {
             return Ok(self.clone());
         }
-        let f = self.to_f64();
-        let mut x = if f.is_finite() && f > 0.0 {
-            BigInt::from_u64(f.sqrt().round().max(1.0) as u64)
-        } else {
-            let mut s = BigInt::one();
-            for _ in 0..(self.digits.len() / 2 + 1) {
-                s = &s * &BigInt::from_i64(1_000_000);
-            }
-            s
-        };
-        if x.is_zero() {
-            x = BigInt::one();
+        if let Some(n) = self.to_i64() {
+            return Ok(BigInt::from_u64((n as u64).isqrt()));
         }
+        // Newton's descending iteration requires an upper bound on the root.
+        let mut digits = vec![0; self.digits.len().div_ceil(2)];
+        digits.push(1);
+        let mut x = Self { sign: true, digits };
         let two = BigInt::from_i64(2);
         loop {
             let div_val = self / &x;
@@ -684,7 +661,7 @@ impl BigRational {
             if self.is_zero() {
                 return Err("cannot raise zero to negative power".to_string());
             }
-            let pos_exp = (-exp) as u32;
+            let pos_exp = exp.unsigned_abs();
             let n = self.denom.pow(pos_exp);
             let d = self.numer.pow(pos_exp);
             Ok(BigRational::new(n, d))

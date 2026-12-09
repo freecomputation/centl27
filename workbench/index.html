@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#163b3e">
+<title>CENTL27 Laboratory · Free Computation Foundation</title>
+<meta name="description" content="Run exact arithmetic, polynomial calculus and Erdős–Straus witness checks locally in the CENTL27 notebook.">
+<link rel="canonical" href="https://freecomputation.org/laboratory/">
+<link rel="stylesheet" href="lab.css"><script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#editor">Skip to notebook</a>
+<header class="mast"><a class="brand" href="https://freecomputation.org/"><span class="mark" aria-hidden="true">ƒ</span>Free Computation <small>Foundation</small></a><nav aria-label="Laboratory"><a href="#guide">Syntax guide</a><a href="https://freecomputation.org/centl27/">CENTL27</a></nav></header>
+<main>
+<header class="intro"><div><p class="eyebrow">CENTL27 / Scientific workbench</p><h1>Laboratory<span>.</span></h1></div><p>Write a calculation, inspect the result and keep the notebook on your machine.</p></header>
+<div class="tools"><label for="example">Examples</label><select id="example">
+<option value="">Choose a notebook</option><option value="fractions">Exact fractions</option><option value="calculus">Polynomial calculus</option><option value="tangent">Parabola and tangent</option><option value="witness">Erdős–Straus witnesses</option><option value="science">Physics and chemistry</option>
+</select><div class="files"><button id="open" type="button">Open file</button><input hidden id="file" type="file" accept=".json,application/json"><button id="save" type="button">Save file</button></div></div>
+<div class="work"><section class="editor panel"><div class="panel-head"><h2><label for="editor">Notebook</label></h2><span class="meta">CENTL</span></div>
+<textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="8192" aria-describedby="hint"># Exact fractions
+a = 1/3
+a + 1/6
+0.1 + 0.2</textarea><div class="run"><button id="run" class="primary" type="button">Run notebook</button><button type="button" id="stop" hidden>Cancel</button><span id="hint">Ctrl / ⌘ + Enter</span></div></section>
+<section class="panel result"><div class="panel-head"><h2>Results</h2><span id="count" class="meta"></span></div><p class="state" id="status" role="status">Ready to run.</p><div id="results"></div></section></div>
+<noscript><p>This notebook requires JavaScript and WebAssembly. Native downloads are available on the CENTL27 page.</p></noscript>
+<details id="guide"><summary>Syntax and notebook files</summary>
+<p>Put one command on each line. Use <code>#</code> for comments and <code>a = 1/3</code> to name a rational value. A failed statement rolls back the whole run. The notebook accepts up to 32 statements and 8192 UTF-8 bytes.</p>
+<dl><dt>Arithmetic</dt><dd><code>(2/3)^-2</code>, <code>sqrt(81/16)</code>, <code>approx(sqrt(2))</code></dd><dt>Polynomials</dt><dd><code>diff(x^3,x)</code>, <code>integrate(x^2,x,0,3)</code>, <code>at(x^2,x,3)</code>, <code>plot(x^2,x,-2,2)</code></dd><dt>Number theory</dt><dd><code>es solve 13</code> or <code>es verify 13 4 18 468</code>. A witness certifies a single integer.</dd><dt>Science</dt><dd><code>physics convert 1 mi km</code> or <code>chem atoms Al2(SO4)3</code></dd></dl>
+<p>Save file exports the source as JSON. Open file loads the source for a fresh run. This browser also keeps your latest edits when local storage is available.</p></details>
+</main><footer><span>Free for science.</span><a href="https://github.com/freecomputation/centl27">Source &amp; license</a><a href="https://freecomputation.org/documentation/">Documentation</a></footer>
+</body></html>

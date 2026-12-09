@@ -2376,66 +2376,10 @@ pub fn lookup_element(query: &str) -> Option<&'static ElementInfo> {
 }
 
 pub fn parse_chemical_formula(formula: &str) -> Result<std::collections::BTreeMap<String, usize>, String> {
-    let mut stack: Vec<std::collections::BTreeMap<String, usize>> = vec![std::collections::BTreeMap::new()];
-    let chars: Vec<char> = formula.chars().collect();
-    let mut i = 0;
-
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '(' || c == '[' {
-            stack.push(std::collections::BTreeMap::new());
-            i += 1;
-        } else if c == ')' || c == ']' {
-            i += 1;
-            let mut multiplier = 0usize;
-            while i < chars.len() && chars[i].is_ascii_digit() {
-                multiplier = multiplier * 10 + (chars[i] as usize - '0' as usize);
-                i += 1;
-            }
-            if multiplier == 0 {
-                multiplier = 1;
-            }
-            if let Some(top) = stack.pop() {
-                if let Some(parent) = stack.last_mut() {
-                    for (elem, cnt) in top {
-                        *parent.entry(elem).or_insert(0) += cnt * multiplier;
-                    }
-                } else {
-                    return Err("Mismatched closing bracket in chemical formula".to_string());
-                }
-            } else {
-                return Err("Mismatched closing bracket in chemical formula".to_string());
-            }
-        } else if c.is_ascii_uppercase() {
-            let mut elem = String::new();
-            elem.push(c);
-            i += 1;
-            if i < chars.len() && chars[i].is_ascii_lowercase() {
-                elem.push(chars[i]);
-                i += 1;
-            }
-            let mut count = 0usize;
-            while i < chars.len() && chars[i].is_ascii_digit() {
-                count = count * 10 + (chars[i] as usize - '0' as usize);
-                i += 1;
-            }
-            if count == 0 {
-                count = 1;
-            }
-            if let Some(current) = stack.last_mut() {
-                *current.entry(elem).or_insert(0) += count;
-            }
-        } else {
-            i += 1;
-        }
-    }
-
-    if let Some(res) = stack.pop() {
-        if stack.is_empty() && !res.is_empty() {
-            return Ok(res);
-        }
-    }
-    Err(format!("Could not parse chemical formula: '{}'", formula))
+    // CENTL27 shares the checked stoichiometry parser across native and browser targets.
+    super::chemistry::atoms(formula)?.into_iter().map(|(symbol, count)| {
+        usize::try_from(count).map(|n| (symbol, n)).map_err(|_| "Atom count exceeds platform capacity.".to_string())
+    }).collect()
 }
 
 pub fn calculate_molar_mass_breakdown(formula: &str) -> Result<(f64, Vec<String>), String> {

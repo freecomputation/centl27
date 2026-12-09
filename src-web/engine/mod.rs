@@ -3,6 +3,7 @@
 // CENTL27 modification, 2026-12-09: transactional multi-statement evaluation.
 // Modified work distributed under AGPL-3.0-only; upstream notices retained.
 
+pub mod chemistry;
 pub mod extensions;
 pub mod functions;
 pub mod numerics;
